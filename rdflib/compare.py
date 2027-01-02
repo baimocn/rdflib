@@ -127,18 +127,14 @@ def _total_seconds(td):
     return result
 
 
-
 def _canonical_n3(node: Node) -> str:
-    """Return the N3 form of a node for canonical hashing.
+    """Lowercase only the language tag for hashing (RDF 1.1 Concepts §3.3)."""
+    value = node.n3()
+    if isinstance(node, Literal) and (tag := node.language) and not tag.islower():
+        lexical, _, language = value.rpartition("@")
+        return f"{lexical}@{language.lower()}"
+    return value
 
-    Language tags are case-insensitive and their value space is lower
-    case, so a language-tagged literal is hashed with a lower-case tag;
-    otherwise graphs differing only in tag case would not be isomorphic
-    even though the literals compare equal.
-    """
-    if isinstance(node, Literal) and node.language:
-        return Literal(str(node), lang=node.language.lower()).n3()
-    return node.n3()
 
 class _runtime:  # noqa: N801
     def __init__(self, label):

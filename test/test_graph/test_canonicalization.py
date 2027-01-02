@@ -6,7 +6,7 @@ import pytest
 
 import rdflib
 from rdflib import RDF, BNode, ConjunctiveGraph, Graph, Literal, Namespace, URIRef
-from rdflib.compare import to_canonical_graph, to_isomorphic
+from rdflib.compare import isomorphic, to_canonical_graph, to_isomorphic
 from rdflib.namespace import FOAF
 from rdflib.plugins.stores.memory import Memory
 from test.utils import GraphHelper
@@ -540,8 +540,6 @@ class TestConsistency:
 def test_isomorphic_language_tag_case() -> None:
     # Language tags are case-insensitive, so graphs differing only in the
     # case of a language tag are isomorphic (with and without blank nodes).
-    from rdflib.compare import isomorphic
-
     ex = Namespace("http://example.org/")
     for subject in (ex.a, BNode()):
         g1 = Graph()
@@ -549,3 +547,17 @@ def test_isomorphic_language_tag_case() -> None:
         g2 = Graph()
         g2.add((ex.a if subject == ex.a else BNode(), ex.p, Literal("x", lang="en")))
         assert isomorphic(g1, g2)
+
+
+def test_language_tag_case_in_blank_node_colors() -> None:
+    # Distinct literals force color refinement to distinguish the blank nodes.
+    def graph(lang: str, name: str = "X@Y") -> Graph:
+        result = Graph()
+        for value in (name, "y"):
+            result.add((BNode(), FOAF.name, Literal(value, lang=lang)))
+        return result
+
+    original = graph("en-US")
+    assert isomorphic(original, graph("en-us"))
+    assert not isomorphic(original, graph("en-GB"))
+    assert not isomorphic(original, graph("en-us", "x@y"))
